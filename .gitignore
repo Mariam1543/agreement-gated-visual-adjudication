@@ -1,0 +1,12 @@
+__pycache__/
+.pytest_cache/
+variants/
+results/*
+!results/qwen_doclens_original.jsonl
+!results/gate_report_original.md
+DocLens/
+*.log
+*.aux
+*.bbl
+*.blg
+*.out

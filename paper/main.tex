@@ -1,0 +1,36 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{proposition}{Proposition}
+
+\begin{document}
+
+% Working title: not final.
+\title{Agreement-Gated Visual Adjudication for\\Long Visual Document Question Answering}
+
+\author{\IEEEauthorblockN{Mariam Zahid}
+\IEEEauthorblockA{\textit{Artificial Intelligence, Fast NUCES}\\
+Islamabad, Pakistan}}
+
+\maketitle
+
+\begin{abstract}
+Long visual document question answering asks a model to read a document of many pages, find the pages that hold the evidence, and answer a question about it. Recent agent systems sample several candidate answers and ask a final judge, called the Adjudicator, to choose one. In DocLens, the Adjudicator runs on every question and reads only the written text of the candidates, never the pages. We asked when this last step is really needed and what the judge should be shown. We propose gated visual adjudication. An agreement gate counts how many of the eight sampled answers agree and returns the common answer when all of them agree. When they disagree, a visual Adjudicator looks at the evidence pages together with the candidates and selects one or says the question cannot be answered. The method needs no training. We also give a formal view of this decision step, with expressions for the accuracy and token cost of a gate. We tested the method with the open Qwen3-VL-8B model on 200 randomly sampled questions from the MMLongBench-Doc benchmark. The gate removed 48 percent of the judge calls without losing accuracy, and the visual judge raised the overall accuracy from 56.3 to 57.3 percent, with gains of 5.0 points on table questions and 2.0 points on figure questions, at the price of 6.7 percent more tokens. The gain is small and lies inside the sampling error of 200 questions, so we present it as a trend and not as proof. The agreement of the sampled answers predicted where judging helps, and most remaining errors came from finding and reading the evidence.
+\end{abstract}
+
+\input{sections/intro}
+\input{sections/literature}
+\input{sections/methodology}
+\input{sections/experiments}
+\input{sections/conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

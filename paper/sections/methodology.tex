@@ -1,0 +1,145 @@
+\section{Methodology}
+\label{sec:method}
+
+Our work starts from DocLens \cite{zhu2025doclens}, so the first thing we had to do was to run it ourselves. This section follows the order in which we actually worked. We describe the benchmark, how we rebuilt DocLens and its baselines on a small GPU budget, what we saw in the saved answers, and how this led to the two changes that we propose. Figure~\ref{fig:pipeline} gives the overall picture before we go into the details.
+
+We use MMLongBench-Doc \cite{ma2024mmlongbench}. It has 1,082 questions on long PDF documents that have 49.4 pages on average. Every question comes with an evidence source, which is plain text, layout, chart, table or figure, and 22.8\% of the questions cannot be answered from the document at all. These unanswerable questions let us measure hallucination. Human experts reach 65.8\% on this benchmark. The DocLens paper evaluates Qwen3-VL-8B on a random sample of 200 questions, but the sample is not published. We therefore draw our own sample of 200 questions with a fixed random seed. It covers 95 documents and we use the same sample for every method in this paper. Scoring follows the official rule-based evaluation, which compares the extracted answer with the reference and gives partial credit for list answers.
+
+DocLens has two modules. The Lens Module finds the evidence. Its Page Navigator reads the document, together with OCR text, and selects the pages that matter. Its Element Localizer then uses a layout parser on those pages and crops the tables and figures. We write the result as
+\begin{equation}
+E=\mathcal{L}(D,q)=\{(p_j,t_j,V_j)\}_{j\in P},\qquad P\subseteq\{1,\dots,N\},
+\end{equation}
+where $D$ is the document with $N$ pages, $q$ is the question, $P$ is the set of selected pages, and $p_j$, $t_j$ and $V_j$ are the screenshot, the text and the cropped elements of page $j$. The Reasoning Module then draws $k$ reasoning and answer pairs from the backbone $\pi_\theta$ at temperature $T$,
+\begin{equation}
+(r_i,y_i)\sim\pi_\theta(\cdot\mid q,E),\qquad i=1,\dots,k,
+\end{equation}
+and a final decision function $\Phi$ turns the candidates into one answer,
+\begin{equation}
+\hat{y}=\Phi\big(q,E,\{(r_i,y_i)\}_{i=1}^{k}\big).
+\end{equation}
+In DocLens, $\Phi$ is a text-only Adjudicator. It reads the written analyses of the candidates, it never sees $E$, and it runs on every question. Let $s(\hat y,y^*)\in[0,1]$ be the benchmark score of an answer. The accuracy of a decision function over $M$ questions is
+\begin{equation}
+\mathrm{Acc}(\Phi)=\frac{1}{M}\sum_{m=1}^{M}s\big(\Phi(q_m,E_m,\{(r_i,y_i)\}_m),y^*_m\big).
+\end{equation}
+We also track the cost $C(\Phi)$, which is the number of tokens that the pipeline spends per question. Our goal is a decision function with high $\mathrm{Acc}(\Phi)$ and low $C(\Phi)$, without any training and without touching $\mathcal{L}$ or $\pi_\theta$.
+
+The DocLens paper reports results for Qwen3-VL-8B in an appendix, so this was our reproduction target. We did not use Gemini, because of its price, and ran the open Qwen3-VL-8B model on our own GPUs. We ran three systems on the same 200 questions: the model with page screenshots only (vanilla), the model with OCR text added to every page, and the full DocLens pipeline. Each DocLens question takes about 4.5 minutes on our setup, so we split the questions into parts, ran them on several Kaggle accounts, and merged the saved result files at the end. Table~\ref{tab:base} compares the published numbers with ours. The vanilla model comes close (40.9 against 43.0). OCR and DocLens are lower in our runs, with 37.3 against 42.9 and 56.3 against 61.1. We see three reasons. The T4 memory forces a shorter context. We also extract the final answers with Qwen instead of Gemini. And our Page Navigator finds the evidence pages less often, with a recall of 88.4\% against 97.3\% in the original paper. When we scored the same answers with a stricter extraction prompt, DocLens fell to 53.6 and vanilla to 35.8, so the order of the methods did not change.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig_pipeline.png}
+\caption{Overall pipeline of gated visual adjudication. Given a long document and a question, the Lens Module (unchanged from DocLens) retrieves the relevant pages and the visual and textual elements on them. The Answer Sampler draws $k=8$ candidate answers. The agreement gate returns the majority answer when all candidates agree. Otherwise the Visual Adjudicator reads the evidence pages and elements together with the candidates and selects the final answer. Blue outlines mark our additions.}
+\label{fig:pipeline}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Accuracy (\%) of the baselines in the base paper and in our reproduction on 200 questions.}
+\label{tab:base}
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Method & Base paper & Our reproduction \\
+\midrule
+Vanilla Qwen3-VL-8B & 43.0 & 40.9 \\
+Vanilla + OCR & 42.9 & 37.3 \\
+DocLens & 61.1 & 56.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Our first plan was different. After reading the literature on document degradation, we wanted to add a stage before the Reasoning Module that checks the quality of the pages and lets the system abstain. When the DocLens runs finished, we looked at the candidate answers that the pipeline had saved for every question, and the picture changed. The eight answers agree on 48.0\% of the questions, and on these questions the majority answer is right 77.3\% of the time. The text-only Adjudicator and a simple majority vote score differently on only 4.5\% of the questions. At the same time, for 15.5\% of the questions a correct candidate was present among the eight, but the final answer was wrong. Figure~\ref{fig:agree} shows how the accuracy of the majority falls as the agreement falls. This told us that the judge is not needed when all answers agree, and that it needs more than the text of the analyses when they do not. ORCA reports a similar effect for its verification stages, where a later step overrides an answer that was already correct \cite{orca}. We dropped the quality stage and moved our attention to the last step of the pipeline.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.82\columnwidth]{figures/fig_agree.png}
+\caption{Share of the questions at each level of agreement among the eight answers, and the accuracy of the majority answer at that level, measured on the saved DocLens answers.}
+\label{fig:agree}
+\end{figure}
+
+The framework that came out of this keeps the Lens Module and the Answer Sampler and changes only the decision step. It has two parts, a gate that decides whether a judge is needed and a judge that can look at the document. The gate needs a number that says how much the eight answers agree. Let $n(\cdot)$ be a normalization that lower-cases an answer and removes spaces and punctuation. Let $V=\{i:n(y_i)\notin\{\emptyset,\mathrm{error}\}\}$ be the valid candidates, and let $m_c$ count the valid candidates that equal the normalized answer $c$. The majority answer and the agreement of a question are
+\begin{equation}
+\hat{y}_{\mathrm{maj}}=\arg\max_c m_c,\qquad a(q)=\frac{\max_c m_c}{|V|}\in\Big[\tfrac{1}{|V|},1\Big],
+\end{equation}
+and $a(q)=0$ when no candidate is valid. The gate returns the majority answer when the agreement reaches a threshold $\tau$, and it calls a judge otherwise,
+\begin{equation}
+\Phi_\tau(q)=\begin{cases}\hat{y}_{\mathrm{maj}} & \text{if } a(q)\ge\tau,\\ \mathcal{A}\big(q,E,\{(r_i,y_i)\}_{i=1}^{k}\big) & \text{otherwise.}\end{cases}
+\end{equation}
+In our main setting $\tau=1$, so the judge is skipped only when all valid candidates agree. This rule is fixed in advance and has no tuned parameter. The agreement is the same kind of signal that earlier work uses to estimate the uncertainty of a language model \cite{kuhn2023semantic,manakul2023selfcheckgpt}, and the pipeline skips the expensive step when it is confident.
+
+When the answers disagree, we want the judge to look at the document. The visual Adjudicator $\mathcal{A}_{\mathrm{vis}}$ receives the evidence $E$ in addition to the candidates. This means the page screenshots, the cropped tables and figures, and the page text that the Answer Sampler saw,
+\begin{equation}
+\hat{y}=\mathcal{A}_{\mathrm{vis}}\big(q,E,\{(r_i,y_i)\}_{i=1}^{k}\big)\in\{y_1,\dots,y_k\}\cup\{\bot\}.
+\end{equation}
+The symbol $\bot$ stands for the answer ``Not answerable''. We reuse the same backbone, so there are no new parameters. The prompt is the DocLens Adjudicator prompt with two additions. The model has to check the values on which the competing answers differ against the page images, and it has to pick the text of one candidate, or say that the question is not answerable. It may not write a new answer. Each analysis is cut to 2,000 characters, the temperature is 0, and if the output cannot be parsed we return the DocLens answer. This follows the idea of a language model as a judge \cite{zheng2023judging}, with one difference: our judge sees the evidence. Algorithm~\ref{alg:gate} lists the steps for one question.
+
+\begin{algorithm}[t]
+\caption{Gated visual adjudication for one question}
+\label{alg:gate}
+\begin{algorithmic}[1]
+\Require document $D$, question $q$, samples $k$, threshold $\tau$
+\State $E\leftarrow\mathcal{L}(D,q)$ \Comment{Lens Module}
+\State draw $(r_i,y_i)\sim\pi_\theta(\cdot\mid q,E)$, $i=1,\dots,k$ \Comment{sampler}
+\State compute $V$, $\hat y_{\mathrm{maj}}$ and $a(q)$ by Eq.~(5)
+\If{$a(q)\ge\tau$}
+  \State \Return $\hat y_{\mathrm{maj}}$ \Comment{no judge call}
+\Else
+  \State \Return $\mathcal{A}_{\mathrm{vis}}(q,E,\{(r_i,y_i)\}_{i=1}^{k})$
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+We can say two things about the gate before running it. Let $G_\tau=\{q:a(q)\ge\tau\}$ be the questions that the gate answers by itself, and let $p=\Pr[q\in G_\tau]$ be the skipped share. Let $\Phi_{\mathcal{A}}$ be the pipeline that always runs the judge $\mathcal{A}$.
+\begin{proposition}\label{prop:acc}
+For the same judge $\mathcal{A}$,
+\[
+\mathrm{Acc}(\Phi_\tau)-\mathrm{Acc}(\Phi_{\mathcal{A}})=\frac{1}{M}\sum_{q\in G_\tau}\Big[s(\hat y_{\mathrm{maj}},y^*)-s(\mathcal{A}(q),y^*)\Big].
+\]
+\end{proposition}
+\begin{proof}
+The two pipelines return the same answer for every question outside $G_\tau$, so only the questions in $G_\tau$ contribute to the difference.
+\end{proof}
+In words, the gate gains the over-corrections that it avoids and loses the fixes that it skips. The second statement is about cost.
+\begin{proposition}\label{prop:cost}
+Let $C_0$ be the tokens spent by $\mathcal{L}$ and the sampler, and let $C_{\mathcal{A}}$ be the tokens of one judge call. The expected cost is $C(\Phi_\tau)=C_0+(1-p)\,C_{\mathcal{A}}$, so the gate saves $p\,C_{\mathcal{A}}$ per question. Compared with always running the text-only judge (cost $C_{\mathrm{text}}$), a visual judge (cost $C_{\mathrm{vis}}$) behind the gate does not raise the cost if and only if $p\ge1-C_{\mathrm{text}}/C_{\mathrm{vis}}$.
+\end{proposition}
+\begin{proof}
+The judge is called with probability $1-p$, which gives the expected cost. The condition follows from $(1-p)C_{\mathrm{vis}}\le C_{\mathrm{text}}$.
+\end{proof}
+Two limits are also worth knowing. A decision function that only selects among the candidates cannot beat $\mathrm{pass@}k=\frac1M\sum_m\max_i s(y_i,y^*_m)$, and a gate over $\hat y_{\mathrm{maj}}$ and $\mathcal{A}_{\mathrm{text}}$ cannot beat the oracle that picks the better of the two answers for every question.
+
+Everything runs on Kaggle with two NVIDIA T4 GPUs. We serve Qwen3-VL-8B-Instruct\footnote{https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct} \cite{bai2025qwen3vl} with vLLM\footnote{https://github.com/vllm-project/vllm} \cite{kwon2023vllm} and tensor parallelism of 2, and we parse the documents once with MinerU\footnote{https://github.com/opendatalab/MinerU} \cite{wang2024mineru} to get the page text and the layout. The sampler settings are those of DocLens, which are eight samples at temperature 0.7 and eight Page Navigator samples. The memory of the T4 cards limits the context to 40,960 tokens. Because of this, the Page Navigator reads a document in chunks of six pages, and the images are halved when a prompt is too long. Table~\ref{tab:config} lists the settings.
+
+\begin{table}[t]
+\caption{Experimental configuration.}
+\label{tab:config}
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Component & Configuration \\
+\midrule
+Backbone & Qwen3-VL-8B-Instruct \\
+Hardware & 2 $\times$ NVIDIA T4, Kaggle \\
+Serving & vLLM, tensor parallelism 2 \\
+Context length & 40,960 tokens \\
+Page Navigator & 8 samples, 6 pages per chunk \\
+Answer Sampler & $k=8$, temperature 0.7 \\
+Visual Adjudicator & temperature 0, analyses cut to 2,000 characters \\
+Document parser & MinerU 2.7.6 \\
+Questions & 200 (seed 0), from 95 documents \\
+Time per question & about 4.5 minutes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We compare six systems on the same questions. The first is the vanilla model with page screenshots only. The second adds OCR text to every page. The third is DocLens, which always runs the text-only Adjudicator. The fourth is majority voting over the eight answers, with no judge at all. The fifth is the agreement gate with the text-only Adjudicator, and for this one we also test a threshold chosen by five-fold cross-validation over documents. The sixth is our agreement gate with the visual Adjudicator. All systems use the same backbone, the same Lens Module and, where it applies, the same eight sampled answers.
+
+The evaluation covers the accuracy of Eq.~(4), computed with the official scoring, the judge rate, which is the share of questions on which a judge runs, the cost in tokens, and the effect of the judge on correct answers. Let $\hat y_m$ be the returned answer, and let a score of at least 0.5 count as correct. The over-correction rate and the fix rate are
+\begin{equation}
+\begin{aligned}
+\mathrm{OC}&=\tfrac1M\textstyle\sum_m\mathbb{1}\big[s(\hat y_{\mathrm{maj},m},y^*_m)\ge0.5,\ s(\hat y_m,y^*_m)<0.5\big],\\
+\mathrm{Fix}&=\tfrac1M\textstyle\sum_m\mathbb{1}\big[s(\hat y_{\mathrm{maj},m},y^*_m)<0.5,\ s(\hat y_m,y^*_m)\ge0.5\big],
+\end{aligned}
+\end{equation}
+so Proposition~\ref{prop:acc} says that gating changes the accuracy on the skipped questions by the difference of these two rates. The cost is the number of tokens per question, summed over the Lens Module, the sampler and the judge. With only 200 questions, a small gain can be noise. For the difference $\Delta=\mathrm{Acc}(\Phi_1)-\mathrm{Acc}(\Phi_2)$ of two methods, we resample the questions with replacement 10,000 times, recompute $\Delta$ on every resample, and report the 2.5th and 97.5th percentiles as a 95\% confidence interval.
