@@ -3,35 +3,12 @@
 
 All experiments use Qwen3-VL-8B on the 200 questions described in Section~\ref{sec:method}, and every system sees the same Lens Module output. Table~\ref{tab:main} gives the main results by evidence source. The published Qwen3-VL-8B results exist only as one overall number, so they appear without a split, and the other systems of the DocLens paper use other backbones and samples, so we leave them out. Our baselines are close to the published numbers for vanilla prompting and lower for OCR and DocLens, for the reasons given in Section~\ref{sec:method}. OCR text hurts in our setup, probably because it makes the prompts longer. DocLens is clearly better than both baselines, most of all on unanswerable questions, where it reaches 75.7 against 45.0 for the vanilla model.
 
-\begin{table*}[t]
-\caption{Accuracy (\%) on MMLongBench-Doc with Qwen3-VL-8B for five evidence sources, plain text (TXT), layout (LAY), chart (CHA), table (TAB) and figure (FIG), for unanswerable questions (UNA) and for all questions (ALL). Published rows are taken from the DocLens paper and give only the overall value. Our runs use a random sample of 200 questions. Bold marks the best value per column among our runs.}
-\label{tab:main}
-\centering
-\small
-\setlength{\tabcolsep}{6pt}
-\begin{tabular}{@{}lccccccc@{}}
-\toprule
-Method & TXT & LAY & CHA & TAB & FIG & UNA & ALL \\
-\midrule
-\multicolumn{8}{c}{\textit{Published results of the DocLens paper \cite{zhu2025doclens}}} \\
-Vanilla & -- & -- & -- & -- & -- & -- & 43.0 \\
-Screenshots + OCR & -- & -- & -- & -- & -- & -- & 42.9 \\
-DocLens & -- & -- & -- & -- & -- & -- & 61.1 \\
-\midrule
-\multicolumn{8}{c}{\textit{Our runs}} \\
-Vanilla & 38.1 & 47.3 & 30.3 & 36.7 & 47.5 & 45.0 & 40.9 \\
-Screenshots + OCR & 32.8 & 24.0 & 20.8 & 27.3 & 38.1 & 56.8 & 37.3 \\
-DocLens (our reproduction) & \textbf{51.2} & \textbf{48.0} & \textbf{41.5} & 44.8 & 53.7 & \textbf{75.7} & 56.3 \\
-Gated visual adjudication (ours) & \textbf{51.2} & \textbf{48.0} & \textbf{41.5} & \textbf{49.8} & \textbf{55.7} & 73.0 & \textbf{57.3} \\
-\bottomrule
-\end{tabular}
-\end{table*}
 
 On the controlled comparison, majority voting without any Adjudicator is 1.5 points below DocLens. The gate with $\tau=1$ and the text-only Adjudicator keeps the accuracy of DocLens (56.3) and removes 48\% of the Adjudicator calls. Our gated visual Adjudicator reaches 57.3, which is 1.0 point above DocLens and 2.5 points above majority voting. We want to be careful with this number. The 95\% confidence interval of the gain over DocLens is $-2.5$ to $+4.5$ points, and the interval of the gain over majority voting is $-0.5$ to $+5.9$ points, so a sample of 200 questions cannot separate the methods. The questions where the answers disagree show the effect more clearly (Table~\ref{tab:stats}): the visual Adjudicator fixes 7 questions that DocLens answers wrongly and breaks 5 that DocLens answers correctly.
 
 The gain is concentrated where values must be read from the page image. Table~\ref{tab:main} and Fig.~\ref{fig:results}(a) show gains of 5.0 points on table questions and 2.0 points on figure questions, and none on text, layout and chart questions. Unanswerable questions lose 2.7 points, because the visual Adjudicator sometimes accepts a value that is close to the requested one and does not answer that the question cannot be answered. Fig.~\ref{fig:results}(b) places the method on the curve of the text-only gate. Lowering the threshold from the DocLens setting towards majority voting trades accuracy for fewer judge calls, and our point lies above that curve at 52\% of the calls.
 
-\begin{figure*}[t]
+\begin{figure*}[!tb]
 \centering
 \includegraphics[width=0.96\textwidth]{figures/fig_results.png}
 \caption{(a) Accuracy of vanilla Qwen3-VL-8B, DocLens and our method by evidence source on our 200 questions. (b) Accuracy against the share of questions on which an Adjudicator runs, for gates with thresholds from 0 to 1 and the text-only Adjudicator (circles, from majority voting at 0\% to DocLens at 100\%), and for our gated visual Adjudicator at $\tau=1$ (triangle).}
@@ -60,7 +37,7 @@ DocLens (text-only, always) & 100\% & 87,620 & 1.00$\times$ & 51.9 & 75.7 & 56.3
 
 The agreement of the samples turns out to be a good signal for the gate. Fig.~\ref{fig:outcome}(a) groups the questions by the agreement of the eight answers. When all answers agree, which happens on 48.0\% of the questions, the majority answer and the text-only Adjudicator have the same accuracy of 77.3\%, so the gate loses nothing there. The accuracy then falls quickly with the agreement, and the text-only Adjudicator is above the majority answer only on the disagreeing questions, by 2.5, 2.7 and 3.5 points. This is the pattern that a gate needs, because the extra step has value only where the candidates disagree. The same figure shows that the candidates hold much more than the Adjudicator uses. The best of the eight candidates is far above both the majority answer and the Adjudicator on the disagreeing questions, and 72.0\% of all questions have a correct candidate against 56.3\% for DocLens. A better decision rule could therefore still gain many points, and the visual Adjudicator recovers only a small part of this gap.
 
-\begin{figure*}[t]
+\begin{figure*}[!tb]
 \centering
 \includegraphics[width=0.96\textwidth]{figures/fig_agreement_outcome.png}
 \caption{(a) Accuracy of the majority answer, of the text-only Adjudicator and of the best of the eight candidates (an upper bound) by agreement level. (b) Outcome of the final answer of DocLens, counting a score of at least 0.5 as correct.}

@@ -133,6 +133,30 @@ Time per question & about 4.5 minutes \\
 \end{tabular}
 \end{table}
 
+\begin{table*}[!tb]
+\caption{Accuracy (\%) on MMLongBench-Doc with Qwen3-VL-8B for five evidence sources, plain text (TXT), layout (LAY), chart (CHA), table (TAB) and figure (FIG), for unanswerable questions (UNA) and for all questions (ALL). Published rows are taken from the DocLens paper and give only the overall value. Our runs use a random sample of 200 questions. Bold marks the best value per column among our runs.}
+\label{tab:main}
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Method & TXT & LAY & CHA & TAB & FIG & UNA & ALL \\
+\midrule
+\multicolumn{8}{c}{\textit{Published results of the DocLens paper \cite{zhu2025doclens}}} \\
+Vanilla & -- & -- & -- & -- & -- & -- & 43.0 \\
+Screenshots + OCR & -- & -- & -- & -- & -- & -- & 42.9 \\
+DocLens & -- & -- & -- & -- & -- & -- & 61.1 \\
+\midrule
+\multicolumn{8}{c}{\textit{Our runs}} \\
+Vanilla & 38.1 & 47.3 & 30.3 & 36.7 & 47.5 & 45.0 & 40.9 \\
+Screenshots + OCR & 32.8 & 24.0 & 20.8 & 27.3 & 38.1 & 56.8 & 37.3 \\
+DocLens (our reproduction) & \textbf{51.2} & \textbf{48.0} & \textbf{41.5} & 44.8 & 53.7 & \textbf{75.7} & 56.3 \\
+Gated visual adjudication (ours) & \textbf{51.2} & \textbf{48.0} & \textbf{41.5} & \textbf{49.8} & \textbf{55.7} & 73.0 & \textbf{57.3} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
 We compare six systems on the same questions. The first is the vanilla model with page screenshots only. The second adds OCR text to every page. The third is DocLens, which always runs the text-only Adjudicator. The fourth is majority voting over the eight answers, with no judge at all. The fifth is the agreement gate with the text-only Adjudicator, and for this one we also test a threshold chosen by five-fold cross-validation over documents. The sixth is our agreement gate with the visual Adjudicator. All systems use the same backbone, the same Lens Module and, where it applies, the same eight sampled answers.
 
 The evaluation covers the accuracy of Eq.~(4), computed with the official scoring, the judge rate, which is the share of questions on which a judge runs, the cost in tokens, and the effect of the judge on correct answers. Let $\hat y_m$ be the returned answer, and let a score of at least 0.5 count as correct. The over-correction rate and the fix rate are
