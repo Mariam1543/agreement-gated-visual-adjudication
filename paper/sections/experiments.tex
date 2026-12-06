@@ -1,7 +1,7 @@
 \section{Experiments}
 \label{sec:experiments}
 
-All experiments use Qwen3-VL-8B on the 200 questions described in Section~\ref{sec:method}, and every system sees the same Lens Module output. Table~\ref{tab:main} gives the main results by evidence source. The published Qwen3-VL-8B results are only available as one overall number, so they appear in the table without a split. The other published systems in the DocLens paper use other backbones, such as Gemini-2.5-Pro, and other question samples, so we do not place them in the same table. Our baselines are close to the published numbers for vanilla prompting (40.9 against 43.0) and lower for OCR (37.3 against 42.9) and for DocLens (56.3 against 61.1). The shorter context of the T4 setup, the Qwen answer extractor and the lower page recall of our Page Navigator (88.4\% against 97.3\%) are the likely causes. OCR text hurts in our setup, while the original paper reports almost equal values, and we think that the longer prompts that OCR text creates are the reason. DocLens is clearly better than both baselines, and most of all on unanswerable questions, where it reaches 75.7 against 45.0 for the vanilla model.
+All experiments use Qwen3-VL-8B on the 200 questions described in Section~\ref{sec:method}, and every system sees the same Lens Module output. Table~\ref{tab:main} gives the main results by evidence source. The published Qwen3-VL-8B results exist only as one overall number, so they appear without a split, and the other systems of the DocLens paper use other backbones and samples, so we leave them out. Our baselines are close to the published numbers for vanilla prompting and lower for OCR and DocLens, for the reasons given in Section~\ref{sec:method}. OCR text hurts in our setup, probably because it makes the prompts longer. DocLens is clearly better than both baselines, most of all on unanswerable questions, where it reaches 75.7 against 45.0 for the vanilla model.
 
 \begin{table*}[t]
 \caption{Accuracy (\%) on MMLongBench-Doc with Qwen3-VL-8B for five evidence sources, plain text (TXT), layout (LAY), chart (CHA), table (TAB) and figure (FIG), for unanswerable questions (UNA) and for all questions (ALL). Published rows are taken from the DocLens paper and give only the overall value. Our runs use a random sample of 200 questions. Bold marks the best value per column among our runs.}
@@ -27,7 +27,7 @@ Gated visual adjudication (ours) & \textbf{51.2} & \textbf{48.0} & \textbf{41.5}
 \end{tabular}
 \end{table*}
 
-On the controlled comparison, majority voting without any Adjudicator is 1.5 points below DocLens. The gate with $\tau=1$ and the text-only Adjudicator keeps the accuracy of DocLens (56.3) and removes 48\% of the Adjudicator calls. Our gated visual Adjudicator reaches 57.3, which is 1.0 point above DocLens and 2.5 points above majority voting. We want to be careful with this number. The 95\% confidence interval of the gain over DocLens is $-2.5$ to $+4.5$ points, and the interval of the gain over majority voting is $-0.5$ to $+5.9$ points, so a sample of 200 questions cannot separate the methods. The questions where the answers disagree tell the story more clearly. There are 104 of them, and on these the accuracy rises from 36.9 to 38.8, because the visual Adjudicator fixes 7 questions that DocLens answers wrongly and breaks 5 that DocLens answers correctly.
+On the controlled comparison, majority voting without any Adjudicator is 1.5 points below DocLens. The gate with $\tau=1$ and the text-only Adjudicator keeps the accuracy of DocLens (56.3) and removes 48\% of the Adjudicator calls. Our gated visual Adjudicator reaches 57.3, which is 1.0 point above DocLens and 2.5 points above majority voting. We want to be careful with this number. The 95\% confidence interval of the gain over DocLens is $-2.5$ to $+4.5$ points, and the interval of the gain over majority voting is $-0.5$ to $+5.9$ points, so a sample of 200 questions cannot separate the methods. The questions where the answers disagree show the effect more clearly (Table~\ref{tab:stats}): the visual Adjudicator fixes 7 questions that DocLens answers wrongly and breaks 5 that DocLens answers correctly.
 
 The gain is concentrated where values must be read from the page image. Table~\ref{tab:main} and Fig.~\ref{fig:results}(a) show gains of 5.0 points on table questions and 2.0 points on figure questions, and none on text, layout and chart questions. Unanswerable questions lose 2.7 points, because the visual Adjudicator sometimes accepts a value that is close to the requested one and does not answer that the question cannot be answered. Fig.~\ref{fig:results}(b) places the method on the curve of the text-only gate. Lowering the threshold from the DocLens setting towards majority voting trades accuracy for fewer judge calls, and our point lies above that curve at 52\% of the calls.
 
@@ -58,7 +58,7 @@ DocLens (text-only, always) & 100\% & 87,620 & 1.00$\times$ & 51.9 & 75.7 & 56.3
 \end{tabular}
 \end{table}
 
-The agreement of the samples turns out to be a good signal for the gate. Fig.~\ref{fig:outcome}(a) groups the questions by the agreement of the eight answers. When all answers agree, which happens on 48.0\% of the questions, the majority answer and the text-only Adjudicator have the same accuracy of 77.3\%, so the gate loses nothing there. The accuracy then falls quickly with the agreement, from 77.3 to 42.7, 34.3 and 21.2, and the text-only Adjudicator is above the majority answer only on the disagreeing questions, by 2.5, 2.7 and 3.5 points. This is the pattern that a gate needs, because the extra step has value only where the candidates disagree. The same figure shows that the candidates hold much more than the Adjudicator uses. The best of the eight candidates is far above both the majority answer and the Adjudicator on the disagreeing questions, with 71.3, 62.7 and 60.4. In total, 72.0\% of the questions have at least one correct candidate (pass@8), against 56.3\% for DocLens. A better decision rule could therefore still gain many points, and the visual Adjudicator recovers only a small part of this gap.
+The agreement of the samples turns out to be a good signal for the gate. Fig.~\ref{fig:outcome}(a) groups the questions by the agreement of the eight answers. When all answers agree, which happens on 48.0\% of the questions, the majority answer and the text-only Adjudicator have the same accuracy of 77.3\%, so the gate loses nothing there. The accuracy then falls quickly with the agreement, and the text-only Adjudicator is above the majority answer only on the disagreeing questions, by 2.5, 2.7 and 3.5 points. This is the pattern that a gate needs, because the extra step has value only where the candidates disagree. The same figure shows that the candidates hold much more than the Adjudicator uses. The best of the eight candidates is far above both the majority answer and the Adjudicator on the disagreeing questions, and 72.0\% of all questions have a correct candidate against 56.3\% for DocLens. A better decision rule could therefore still gain many points, and the visual Adjudicator recovers only a small part of this gap.
 
 \begin{figure*}[t]
 \centering
@@ -67,7 +67,30 @@ The agreement of the samples turns out to be a good signal for the gate. Fig.~\r
 \label{fig:outcome}
 \end{figure*}
 
-Most of the errors are not decision errors. Fig.~\ref{fig:outcome}(b) splits the outcomes of DocLens. A total of 57.0\% of the questions are answered correctly. Of the 43.0\% that are wrong, 10.5\% have eight identical wrong answers and 17.0\% have disagreeing candidates of which none is correct. These 27.5\% are errors of evidence retrieval or reading, and no Adjudicator can repair them. The Page Navigator of our run recalls 88.4\% of the evidence pages with a precision of 48.7\% and returns 8.6 pages per question. Only the remaining 15.5\% of the questions have a correct candidate that DocLens does not return, and these are the questions that a better final decision can still win. The visual Adjudicator also has a cost on unanswerable questions. When it reads a page that contains a value close to the requested one, it tends to accept the closest candidate instead of answering that the question cannot be answered. Unanswerable questions are already the weak point of single-pass VLMs, with only 45.0 for the vanilla model in our runs, so an Adjudicator that abstains more reliably is a direct next step.
+Most of the errors are not decision errors. Fig.~\ref{fig:outcome}(b) splits the outcomes of DocLens: 57.0\% of the questions are answered correctly, 10.5\% have eight identical wrong answers, and 17.0\% have disagreeing candidates of which none is correct. These 27.5\% are errors of evidence retrieval or reading, and no Adjudicator can repair them. Table~\ref{tab:stats} shows why. The Page Navigator recalls 88.4\% of the evidence pages but with a precision of only 48.7\%, so it returns 8.6 pages per question and the answer is often hidden among pages that do not matter. Only the remaining 15.5\% of the questions have a correct candidate that DocLens does not return, and a better final decision can still win these. The visual Adjudicator also has a cost. When it reads a page with a value close to the requested one, it tends to accept the closest candidate instead of answering that the question cannot be answered, and this is why it loses 2.7 points on unanswerable questions. These questions are already the weak point of single-pass VLMs, with only 45.0 for the vanilla model, so an Adjudicator that abstains more reliably is a direct next step.
+
+\begin{table}[t]
+\caption{Further statistics of our run with Qwen3-VL-8B on the 200 questions.}
+\label{tab:stats}
+\centering
+\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+Measure & Value \\
+\midrule
+Evidence page recall, ours / DocLens paper (\%) & 88.4 / 97.3 \\
+Evidence page precision (\%) & 48.7 \\
+Pages returned per question & 8.6 \\
+\midrule
+Questions on which the answers disagree & 104 \\
+Accuracy on them, DocLens / ours (\%) & 36.9 / 38.8 \\
+Fixed / broken by the visual Adjudicator & 7 / 5 \\
+\midrule
+Questions with a correct candidate (pass@8) (\%) & 72.0 \\
+Questions answered correctly by DocLens (\%) & 57.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Finally, Table~\ref{tab:tokens} shows where the tokens go. The Lens Module dominates the cost, the text-only Adjudicator is cheap, and one visual call costs about six times as much as a text-only call. By Proposition~\ref{prop:cost}, the visual Adjudicator is token-neutral only if the gate skips at least $1-C_{\mathrm{text}}/C_{\mathrm{vis}}\approx84\%$ of the questions. Our gate skips 48\%, so the total cost rises by 6.7\% (Table~\ref{tab:ablation}). The gate alone saves only 1.1\% of the tokens, because the text-only Adjudicator is only 3\% of the cost. The method therefore reduces the number of Adjudicator calls, but it does not reduce the total cost. Its value lies in the accuracy on visual questions and in the removal of unnecessary calls, and not in a lower token bill.
 
