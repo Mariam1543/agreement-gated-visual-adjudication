@@ -136,6 +136,13 @@ def main():
         r["_dev"] = r.get("source_file") == a.dev_source
         by_setting[r["setting"]][qkey(r)] = r
     settings = [s for s in ("pages", "crops", "text") if s in by_setting]
+    # a setting that is still running would shrink the common question set: leave it out until it is done
+    most = max(len(by_setting[s]) for s in settings)
+    for s in list(settings):
+        if len(by_setting[s]) < 0.95 * most:
+            print(f"note: setting '{s}' has only {len(by_setting[s])} of {most} questions; left out of this report")
+            settings.remove(s)
+            del by_setting[s]
     # only questions every setting has finished, so all rows compare identical questions
     keys = set.intersection(*(set(v) for v in by_setting.values()))
     old = {qkey(r): r for r in read(a.old_visual) if "final_score" in r and "cdc_error" not in r}
