@@ -47,7 +47,8 @@ Our baselines are below the published Qwen3-VL-8B numbers (DocLens 56.3 against 
 | `notebooks/02_ocr_qwen3vl8b.ipynb` | Baseline: screenshots + OCR text |
 | `notebooks/03_doclens_qwen3vl8b.ipynb` | DocLens reproduction with a local vLLM server |
 | `notebooks/04_agreement_gated_visual_adjudication.ipynb` | Our method, run on top of the DocLens run |
-| `notebooks/05_extra_questions_gated_visual_adjudication.ipynb` | Evaluation on further questions (planned, no results yet) |
+| `notebooks/05_extra_questions_gated_visual_adjudication.ipynb` | DocLens + gated visual Adjudicator on new questions (seed 1), split over several Kaggle accounts |
+| `notebooks/06_verify_then_vote_adjudicator.ipynb` | Gate + verify-then-vote Adjudicator: each distinct sampled answer is checked against the evidence (P(Yes)), combined with its vote share; settings: full pages, Lens crops + text, text only. Reuses the saved Lens outputs and samples |
 | `cdc/` | Python package: local Qwen client, DocLens processor, visual Adjudicator |
 | `run_cdc.py` | Entry point (modes `vanilla`, `vanilla_ocr`, `doclens`, `visual_adj`, ...) |
 | `scripts/analyze_gate.py` | Gate analysis: accuracy, over-correction, fix rate, thresholds, paired bootstrap |
